@@ -4,6 +4,8 @@ import { useState } from "react"
 import axios, { AxiosResponse } from "axios"
 import { jwtDecode } from "jwt-decode"
 
+import { crawlUrlSchema } from "@/lib/search-form"
+
 import CrawlSearchLog from "../components/CrawlSearchLog"
 import PageLayout from "../components/PageLayout"
 import TopBar from "../components/TopBar"
@@ -18,13 +20,7 @@ export default function CrawlWithTokenPage() {
   const [selectedUrl, setSelectedUrl] = useState<string>("")
   const [isCreatingToken, setIsCreatingToken] = useState(false)
 
-  const isUrlValid = (() => {
-    try {
-      return /^https?:\/\//.test(selectedUrl) && !!new URL(selectedUrl).hostname
-    } catch {
-      return false
-    }
-  })()
+  const parsedUrl = crawlUrlSchema.safeParse(selectedUrl)
 
   const handleStartOver = () => {
     setKyaToken(null)
@@ -32,13 +28,17 @@ export default function CrawlWithTokenPage() {
   }
 
   const handleCreateToken = async () => {
-    if (!isUrlValid) return
+    if (!parsedUrl.success) {
+      return
+    }
+
+    setSelectedUrl(parsedUrl.data)
     setIsCreatingToken(true)
     try {
       const response: AxiosResponse<{ token: string; error: string }> =
         await axios.post(`${process.env.NEXT_PUBLIC_SERVICE_BASE_URL}/token`, {
           userApiKey: userApiKey,
-          sellerDomain: new URL(selectedUrl).hostname,
+          sellerDomain: new URL(parsedUrl.data).hostname,
         })
       if (response.data.error) {
         setError(response.data.error)
@@ -140,9 +140,9 @@ export default function CrawlWithTokenPage() {
                   onChange={setSelectedUrl}
                   disabled={!!kyaToken || isCreatingToken}
                 />
-                {selectedUrl && !isUrlValid && (
+                {selectedUrl && !parsedUrl.success && (
                   <div className="text-sm text-red-600">
-                    URL must start with http:// or https://
+                    {parsedUrl.error.issues[0].message}
                   </div>
                 )}
               </div>
@@ -217,7 +217,7 @@ export default function CrawlWithTokenPage() {
                 <button
                   className="w-fit rounded bg-black px-6 py-2 font-semibold text-white transition hover:bg-gray-800 disabled:opacity-60"
                   onClick={handleCreateToken}
-                  disabled={!isUrlValid || isCreatingToken}
+                  disabled={!parsedUrl.success || isCreatingToken}
                 >
                   {isCreatingToken ? "Creating…" : "Create Token"}
                 </button>
