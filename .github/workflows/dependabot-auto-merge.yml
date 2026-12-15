@@ -24,18 +24,17 @@ jobs:
         id: meta
         uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
 
-      # Auto-merge package updates (npm/yarn, pip, uv) unless they're a major
-      # version. Other ecosystems (GitHub Actions, Docker) wait for a person.
-      # If Dependabot can't classify an update (common for security fixes that
-      # also bump the parent package), the update type is empty, so it counts as
-      # eligible and relies on the required checks. Grouped updates report their
-      # largest change, so a group with a major still waits.
+      # Auto-merge minor and patch package updates (npm/yarn, pip, uv). Majors,
+      # updates Dependabot can't classify, and other ecosystems wait for a person.
+      # A grouped update reports the largest change it can classify, so a group
+      # with a major waits, and one with nothing classified has an empty type and waits.
       - name: Approve and enable auto-merge
         if: >-
           (steps.meta.outputs.package-ecosystem == 'npm_and_yarn'
             || steps.meta.outputs.package-ecosystem == 'pip'
             || steps.meta.outputs.package-ecosystem == 'uv')
-          && steps.meta.outputs.update-type != 'version-update:semver-major'
+          && (steps.meta.outputs.update-type == 'version-update:semver-minor'
+            || steps.meta.outputs.update-type == 'version-update:semver-patch')
         env:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
